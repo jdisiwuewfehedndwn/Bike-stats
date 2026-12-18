@@ -1,1 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bike Stats</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff;
+    font-family: -apple-system, system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 5vh; text-align: center; }
+  #status { color: #999; font-size: 18px; padding: 0 12px; }
+  .label { color: #999; font-size: 20px; font-weight: 600; letter-spacing: .1em; }
+  .value { font-size: min(28vw, 22vh); font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; }
+  .unit { color: #999; font-size: 20px; }
+  #cad { color: #30d158; }
+  #res { color: #ff9f0a; }
+  button { font-size: 22px; padding: 16px 32px; border-radius: 14px; border: 0;
+    background: #0a84ff; color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div id="status">Not connected</div>
+  <button id="connect">Connect to bike</button>
+  <div>
+    <div class="label">CADENCE</div>
+    <div class="value" id="cad">0</div>
+    <div class="unit">RPM</div>
+  </div>
+  <div>
+    <div class="label">RESISTANCE</div>
+    <div class="value" id="res">--</div>
+    <div class="unit">of 32</div>
+  </div>
 
+<script>
+// Echelon Bluetooth IDs (from our nRF Connect testing)
+const SERVICE = '0bf669f1-45f2-11e7-9598-0800200c9a66';
+const WRITE   = '0bf669f2-45f2-11e7-9598-0800200c9a66';
+const NOTIFY  = '0bf669f4-45f2-11e7-9598-0800200c9a66';
+const START   = new Uint8Array([0xF0, 0xB0, 0x01, 0x01, 0xA2]);
+
+const statusEl = document.getElementById('status');
+const btn = document.getElementById('connect');
+const cadEl = document.getElementById('cad');
+const resEl = document.getElementById('res');
+let device = null;
+
+function setStatus(text) { statusEl.textContent = text; }
+
+btn.addEventListener('click', async () => {
+  try {
+    setStatus('Choose your bike…');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'ECH' }],
+      optionalServices: [SERVICE]
+    });
+    device.addEventListener('gattserverdisconnected', onDisconnect);
+    await setup();
+  } catch (e) {
+    setStatus('Error: ' + e.message);
+  }
+});
+
+async function setup() {
+  setStatus('Connecting…');
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  const notify = await service.getCharacteristic(NOTIFY);
+  const write = await service.getCharacteristic(WRITE);
+  notify.addEventListener('characteristicvaluechanged', onData);
+  await notify.startNotifications();
+  await write.writeValue(START);          // tell the bike to start sending data
+  setStatus('Connected to ' + device.name);
+  btn.style.display = 'none';
+  keepScreenAwake();
+}
+
+// Decode messages from the bike
+function onData(event) {
+  const v = event.target.value;
+  if (v.byteLength < 4 || v.getUint8(0) !== 0xF0) return;
+  const type = v.getUint8(1);
+  if (type === 0xD1 && v.byteLength >= 11) {
+    cadEl.textContent = v.getUint16(9);   // D1: cadence, bytes 9-10
+  } else if (type === 0xD2) {
+    resEl.textContent = v.getUint8(3);    // D2: resistance, byte 3
+  }
+}
+
+// Try to reconnect automatically if the bike drops
+async function onDisconnect() {
+  cadEl.textContent = '0';
+  setStatus('Disconnected, reconnecting…');
+  for (let i = 0; i < 5; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    try { await setup(); return; } catch (e) {}
+  }
+  setStatus('Lost connection. Tap to reconnect.');
+  btn.style.display = '';
+}
+
+// Keep the screen from sleeping (if the browser supports it)
+async function keepScreenAwake() {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+</script>
+</body>
+</html>
