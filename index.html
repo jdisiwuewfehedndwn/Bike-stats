@@ -31,7 +31,7 @@
   <div>
     <div class="label">RESISTANCE</div>
     <div class="value" id="res">--</div>
-    <div class="unit">of 32</div>
+    <div class="unit" id="resUnit">Peloton scale</div>
   </div>
 
 <script>
@@ -85,7 +85,10 @@ function onData(event) {
   if (type === 0xD1 && v.byteLength >= 11) {
     cadEl.textContent = v.getUint16(9);   // D1: cadence, bytes 9-10
   } else if (type === 0xD2) {
-    resEl.textContent = v.getUint8(3);    // D2: resistance, byte 3
+    const level = v.getUint8(3);          // D2: Echelon resistance 1-32
+    const peloton = Math.round((level - 1) / 31 * 100);
+    resEl.textContent = Math.max(0, Math.min(100, peloton));
+    document.getElementById('resUnit').textContent = 'Echelon level ' + level;
   }
 }
 
