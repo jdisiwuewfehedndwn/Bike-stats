@@ -10,9 +10,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Saira:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
+    --strip: 130px;     /* width of the slim sidebar on page 2 — adjust to fit beside Peloton */
     --night: #161A30;   /* background */
     --panel: #1F2442;   /* pill background */
-    --track: #2E3460;   /* unlit resistance ticks, outlines */
+    --track: #2E3460;   /* unlit ticks, outlines */
     --bone:  #EEE9DF;   /* main text */
     --mist:  #8C90AD;   /* secondary text */
     --amber: #F4B23E;   /* resistance */
@@ -23,38 +24,49 @@
     --max:   #E5484D;   /* cadence red zone */
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--night); color: var(--bone);
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--bone);
     font-family: "Saira", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  body { display: flex; flex-direction: column; align-items: center;
-    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+
+  /* Two swipeable pages */
+  .pages { height: 100%; display: flex; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .pages::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; height: 100%; scroll-snap-align: start; display: flex;
+    flex-direction: column; align-items: center;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
 
   /* Status pill (also the connect button) */
-  .pill { display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
-    font: 500 18px "Saira", system-ui, sans-serif; color: var(--bone);
-    background: var(--panel); border: 1px solid var(--track); border-radius: 999px;
-    padding: 10px 20px; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
+    font: 500 18px "Saira", system-ui, sans-serif; color: var(--bone); text-align: center;
+    background: var(--panel); border: 1px solid var(--track); border-radius: 999px; padding: 10px 20px; }
   .pill:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
-  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--alert); }
+  .dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--alert); }
   body.busy .dot { background: var(--mist); }
   body.live .dot { background: var(--tide); }
   body.live .pill { cursor: default; }
   .hint { color: var(--mist); font-size: 15px; margin: 10px 0 0; text-align: center; min-height: 1.4em; }
   body.live .hint { visibility: hidden; }
 
-  main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column;
-    align-items: center; justify-content: space-evenly; }
   .num { font-family: "Big Shoulders Display", system-ui, sans-serif; font-weight: 800;
     line-height: .9; font-variant-numeric: tabular-nums; }
+  .caption { color: var(--mist); text-align: center; }
 
-  /* Dials */
+  /* Page dots */
+  .pager { display: flex; gap: 10px; justify-content: center; padding-top: 12px; }
+  .pager button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--track); cursor: pointer; }
+  .pager button.on { background: var(--mist); }
+
+  /* ---- Page 1: dials ---- */
+  .full main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-evenly; }
   .dial { position: relative; width: min(86vw, 40vh); aspect-ratio: 1; container-type: inline-size; }
   .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .readout { position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center; }
+    align-items: center; justify-content: center; }
   .readout .num { font-size: 30cqw; }
-  .caption { color: var(--mist); font-size: max(14px, 4.5cqw); margin-top: 3px; }
-  #level { color: var(--amber); }
-
+  .readout .caption { font-size: max(14px, 4.5cqw); margin-top: 3px; }
+  .level { color: var(--amber); }
   .tick { stroke: var(--track); stroke-width: 5; stroke-linecap: round;
     transition: stroke .2s, stroke-opacity .2s; }
   .tick.res.on { stroke: var(--amber); }
@@ -62,46 +74,92 @@
   .tick.y { stroke: var(--push); stroke-opacity: .22; }
   .tick.r { stroke: var(--max); stroke-opacity: .22; }
   .tick.g.on, .tick.y.on, .tick.r.on { stroke-opacity: 1; }
-
-  /* If ever used full screen in landscape: side by side */
   @media (min-aspect-ratio: 5/4) {
-    main { flex-direction: row; }
+    .full main { flex-direction: row; }
     .dial { width: min(44vw, 72vh); }
   }
 
-  @media (prefers-reduced-motion: reduce) { .tick { transition: none; } }
+  /* ---- Page 2: slim strip on the right edge ---- */
+  .slim { align-items: flex-end; padding-right: max(10px, env(safe-area-inset-right)); }
+  .strip { width: var(--strip); height: 100%; display: flex; flex-direction: column;
+    align-items: center; gap: 12px; }
+  .strip .pill { font-size: 14px; padding: 8px 12px; gap: 8px; width: 100%; }
+  .blk { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .strip .num { font-size: clamp(40px, 7vh, 64px); }
+  .strip .caption { font-size: 14px; line-height: 1.25; margin-top: 4px; }
+  .meter { flex: 1; min-height: 0; width: 28px; display: flex; flex-direction: column-reverse;
+    gap: 3px; margin-top: 10px; }
+  .seg { flex: 1; border-radius: 2px; background: var(--track); transition: background .15s, opacity .15s; }
+  .seg.res.on { background: var(--amber); }
+  .seg.g { background: var(--go); opacity: .22; }
+  .seg.y { background: var(--push); opacity: .22; }
+  .seg.r { background: var(--max); opacity: .22; }
+  .seg.g.on, .seg.y.on, .seg.r.on { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) { .tick, .seg { transition: none; } }
 </style>
 </head>
 <body>
-  <button class="pill" id="pill" aria-live="polite">
-    <span class="dot" aria-hidden="true"></span>
-    <span id="status">Tap to connect</span>
-  </button>
-  <p class="hint" id="hint">Pedal a few turns to wake the bike first.</p>
+<div class="pages" id="pages">
 
-  <main>
-    <section class="dial">
-      <svg id="cadTicks" viewBox="0 0 200 200" aria-hidden="true"></svg>
-      <div class="readout">
-        <div class="num" id="cad">0</div>
-        <div class="caption">Cadence (rpm)</div>
-      </div>
-    </section>
+  <!-- Page 1: dials -->
+  <section class="page full">
+    <button class="pill connect" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span class="status">Tap to connect</span>
+    </button>
+    <p class="hint">Pedal a few turns to wake the bike first.</p>
+    <main>
+      <section class="dial">
+        <svg id="cadTicks" viewBox="0 0 200 200" aria-hidden="true"></svg>
+        <div class="readout">
+          <div class="num cad">0</div>
+          <div class="caption">Cadence (rpm)</div>
+        </div>
+      </section>
+      <section class="dial">
+        <svg id="resTicks" viewBox="0 0 200 200" aria-hidden="true"></svg>
+        <div class="readout">
+          <div class="num res">–</div>
+          <div class="caption">Resistance</div>
+          <div class="caption level">Echelon level –</div>
+        </div>
+      </section>
+    </main>
+    <nav class="pager" aria-label="Pages">
+      <button class="on" data-page="0" aria-label="Dial view"></button>
+      <button data-page="1" aria-label="Slim view"></button>
+    </nav>
+  </section>
 
-    <section class="dial">
-      <svg id="resTicks" viewBox="0 0 200 200" aria-hidden="true"></svg>
-      <div class="readout">
-        <div class="num" id="res">–</div>
-        <div class="caption">Resistance</div>
-        <div class="caption" id="level">Echelon level –</div>
+  <!-- Page 2: slim sidebar -->
+  <section class="page slim">
+    <div class="strip">
+      <button class="pill connect">
+        <span class="dot" aria-hidden="true"></span><span class="status">Tap to connect</span>
+      </button>
+      <div class="blk">
+        <div class="num cad">0</div>
+        <div class="caption">rpm</div>
+        <div class="meter" id="cadMeter" aria-hidden="true"></div>
       </div>
-    </section>
-  </main>
+      <div class="blk">
+        <div class="num res">–</div>
+        <div class="caption">resistance<br><span class="level-short level">level –</span></div>
+        <div class="meter" id="resMeter" aria-hidden="true"></div>
+      </div>
+      <nav class="pager" aria-label="Pages">
+        <button data-page="0" aria-label="Dial view"></button>
+        <button class="on" data-page="1" aria-label="Slim view"></button>
+      </nav>
+    </div>
+  </section>
+
+</div>
 
 <script>
 // ---- Settings ----
 const CURVE = 1.5;        // Resistance difficulty: higher = harder. Too easy? Try 1.7. Too hard? Try 1.3.
-const CAD_MAX = 120;      // Cadence at a full dial
+const CAD_MAX = 120;      // Cadence at a full dial/meter
 const CAD_YELLOW = 80;    // Yellow zone starts above this
 const CAD_RED = 100;      // Red zone starts above this
 
@@ -112,10 +170,14 @@ const NOTIFY  = '0bf669f4-45f2-11e7-9598-0800200c9a66';
 const START   = new Uint8Array([0xF0, 0xB0, 0x01, 0x01, 0xA2]);
 
 const $ = id => document.getElementById(id);
+const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
 let device = null;
 let state = 'idle';   // idle (red dot), busy (grey), live (green)
 
-// Draw a 270° dial of ticks; returns the tick elements
+// ---- Build the dials and meters ----
+const CAD_STEP = CAD_MAX / 30;
+const cadZone = i => { const rpm = (i + 1) * CAD_STEP; return rpm > CAD_RED ? 'r' : rpm > CAD_YELLOW ? 'y' : 'g'; };
+
 function buildDial(svgId, count, majorEvery, zoneFor) {
   const ticks = [];
   for (let i = 0; i < count; i++) {
@@ -133,40 +195,69 @@ function buildDial(svgId, count, majorEvery, zoneFor) {
   return ticks;
 }
 
-// Cadence: 30 ticks (4 rpm each), longer every 20 rpm, colored by zone
-const CAD_STEP = CAD_MAX / 30;
-const cadTicks = buildDial('cadTicks', 30, 5, i => {
-  const rpm = (i + 1) * CAD_STEP;
-  return rpm > CAD_RED ? 'r' : rpm > CAD_YELLOW ? 'y' : 'g';
-});
-// Resistance: 32 ticks (one per Echelon level), longer at 8, 16, 24, 32
+function buildMeter(id, count, zoneFor) {
+  const segs = [];
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'seg ' + zoneFor(i);
+    $(id).appendChild(s);
+    segs.push(s);
+  }
+  return segs;
+}
+
+const cadMarks = [...buildDial('cadTicks', 30, 5, cadZone), ...buildMeter('cadMeter', 30, cadZone)];
 const resTicks = buildDial('resTicks', 32, 8, () => 'res');
+const resSegs  = buildMeter('resMeter', 32, () => 'res');
+
+// ---- Show values ----
+function showCadence(rpm) {
+  all('.cad', e => e.textContent = rpm);
+  const lit = Math.round(rpm / CAD_STEP);
+  cadMarks.forEach(m => m.classList.toggle('on', (m.__i ?? 0) < lit));
+}
+// remember each mark's position within its own dial/meter
+cadMarks.forEach((m, i) => m.__i = i % 30);
+
+function showResistance(level) {
+  const peloton = Math.round(Math.pow(Math.max(0, level - 1) / 31, CURVE) * 100);
+  all('.res', e => e.textContent = Math.min(100, peloton));
+  all('.level', e => e.textContent = (e.classList.contains('level-short') ? 'level ' : 'Echelon level ') + level);
+  resTicks.forEach((t, i) => t.classList.toggle('on', i < level));
+  resSegs.forEach((s, i) => s.classList.toggle('on', i < level));
+}
 
 function setState(newState, text, hint) {
   state = newState;
   document.body.classList.remove('idle', 'busy', 'live');
   document.body.classList.add(newState);
-  $('status').textContent = text;
-  if (hint !== undefined) $('hint').textContent = hint;
+  all('.status', e => e.textContent = text);
+  if (hint !== undefined) all('.hint', e => e.textContent = hint);
 }
 setState('idle', 'Tap to connect');
 
-function showCadence(rpm) {
-  $('cad').textContent = rpm;
-  const lit = Math.round(rpm / CAD_STEP);
-  cadTicks.forEach((t, i) => t.classList.toggle('on', i < lit));
+// ---- Pages: swipe or tap the dots; remembers the last page ----
+const pagesEl = $('pages');
+let currentPage = 0;
+function goTo(i, smooth) {
+  pagesEl.scrollTo({ left: i * pagesEl.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
 }
+all('.pager button', b => b.addEventListener('click', () => goTo(+b.dataset.page, true)));
+let scrollTimer;
+pagesEl.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    currentPage = Math.round(pagesEl.scrollLeft / pagesEl.clientWidth);
+    try { localStorage.setItem('bikePage', currentPage); } catch (e) {}
+  }, 120);
+});
+window.addEventListener('resize', () => goTo(currentPage, false));
+try { currentPage = +(localStorage.getItem('bikePage') || 0); } catch (e) {}
+requestAnimationFrame(() => goTo(currentPage, false));
 
-function showResistance(level) {
-  const peloton = Math.round(Math.pow(Math.max(0, level - 1) / 31, CURVE) * 100);
-  $('res').textContent = Math.min(100, peloton);
-  $('level').textContent = 'Echelon level ' + level;
-  resTicks.forEach((t, i) => t.classList.toggle('on', i < level));
-}
-
-// Tap the pill to connect (does nothing while connecting or connected)
-$('pill').addEventListener('click', async () => {
-  if (state !== 'idle') return;
+// ---- Bluetooth ----
+all('.connect', b => b.addEventListener('click', async () => {
+  if (state !== 'idle') return;   // does nothing while connecting or connected
   try {
     setState('busy', 'Choose your bike');
     device = await navigator.bluetooth.requestDevice({
@@ -180,7 +271,7 @@ $('pill').addEventListener('click', async () => {
       ? 'No bike selected. Pedal to wake it, then tap to connect.'
       : "Couldn't connect. Pedal to wake the bike, then try again.");
   }
-});
+}));
 
 async function setup() {
   setState('busy', 'Connecting…');
