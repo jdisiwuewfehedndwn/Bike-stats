@@ -86,7 +86,7 @@ function onData(event) {
     cadEl.textContent = v.getUint16(9);   // D1: cadence, bytes 9-10
   } else if (type === 0xD2) {
     const level = v.getUint8(3);          // D2: Echelon resistance 1-32
-    const peloton = Math.round((level - 1) / 31 * 100);
+    const peloton = Math.round(Math.pow((level - 1) / 31, 1.5) * 100);
     resEl.textContent = Math.max(0, Math.min(100, peloton));
     document.getElementById('resUnit').textContent = 'Echelon level ' + level;
   }
